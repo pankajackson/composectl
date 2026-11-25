@@ -1,3 +1,4 @@
+# reference config: https://docs.litellm.ai/docs/proxy/config_settings
 model_list:
   # ---- Local (Ollama) ----
   - model_name: small-qwen3-4b-instruct-local
@@ -16,7 +17,6 @@ model_list:
       output_cost_per_token: 0
       cache_creation_input_token_cost: 0
       cache_read_input_token_cost: 0
-      # supports_function_calling: true
 
   - model_name: medium-qwen3-14b-local
     litellm_params:
@@ -159,34 +159,3 @@ general_settings:
     - mcp
   # dangerously_allow_mock_testing_request_params: true # Enable Routing/fallbacks Test from UI
   # disable_env_credential_login: true
-
-# ----- MCP Servers -----
-mcp_servers:
-  # Local filesystem
-  filesystem:
-    transport: stdio
-    command: npx
-    args:
-      - -y
-      - "@modelcontextprotocol/server-filesystem"
-      - /opt/projects
-
-  # GitLab (self-hosted or GitLab.com)
-  gitlab:
-    url: "https://gitlab.com/api/v4/mcp"
-
-  # Fetch web pages
-  fetch:
-    transport: stdio
-    command: uvx
-    args:
-      - mcp-server-fetch
-
-  # Git repository operations
-  git:
-    transport: stdio
-    command: uvx
-    args:
-      - mcp-server-git
-      - --repository
-      - /opt/projects

@@ -1,0 +1,176 @@
+name: local-ai
+
+# ---------------------------------------------------------------------------
+# Modules (Compose profiles):
+#   (no profile)  core: postgres, redis, ollama, litellm, open-webui  -> always on
+#   voice         faster-whisper (STT) + Piper (TTS), Wyoming protocol -> on demand
+#
+#   docker compose up -d                          # core only
+#   docker compose --profile voice up -d          # core + Voice
+#
+# Or set COMPOSE_PROFILES=voice,tabby in .env to enable modules by default.
+# ---------------------------------------------------------------------------
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  # ------------------------------ CORE ------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: litellm
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: >
+      redis-server --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb --maxmemory-policy allkeys-lru --save ""
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:${OLLAMA_TAG:-latest} # Blackwell (5060 Ti) needs a recent Ollama
+    restart: unless-stopped
+    <<: *gpu
+    ports:
+      - "11434:11434"
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-3m} # short, so VRAM is freed for ComfyUI
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-512}
+      OLLAMA_FLASH_ATTENTION: 1
+      OLLAMA_KV_CACHE_TYPE: q8_0
+    volumes:
+      - ${DATA_DIR:-./data}/ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  ollama-model-puller:
+    image: python:3.12-alpine
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - ./config/litellm/config.yaml:/app/config.yaml:ro
+      - ./scripts/pull-ollama-models.py:/app/pull-ollama-models.py:ro
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - |
+        pip install --no-cache-dir PyYAML &&
+        python pull-ollama-models.py
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  litellm:
+    image: ghcr.io/berriai/litellm:${LITELLM_TAG:-main-stable}
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports:
+      - "4000:4000"
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/litellm
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY in .env}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      STORE_MODEL_IN_DB: ${STORE_MODEL_IN_DB:?Set STORE_MODEL_IN_DB in.env}
+      LITELLM_ENABLE_MCP_STDIO: ${LITELLM_ENABLE_MCP_STDIO:?Set LITELLM_ENABLE_MCP_STDIO in.env}
+    volumes:
+      - ./config/litellm/config.yaml:/app/config.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:${WEBUI_TAG:-main}
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      ENABLE_OLLAMA_API: "false" # everything goes through LiteLLM
+      TASK_MODEL_EXTERNAL: local # title/tag generation stays on the local model
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY in .env}
+    volumes:
+      - ${DATA_DIR:-./data}/open-webui:/app/backend/data
+    depends_on:
+      litellm:
+        condition: service_healthy
+
+  # ------------------------------ VOICE -----------------------------------
+  whisper:
+    profiles: ["voice"]
+    image: rhasspy/wyoming-whisper:${WHISPER_TAG:-latest}
+    restart: unless-stopped
+    command: ["--model", "small-int8", "--language", "en"] # CPU by default, keeps VRAM free
+    ports:
+      - "10300:10300"
+    volumes:
+      - ${DATA_DIR:-./data}/whisper:/data
+
+  piper:
+    profiles: ["voice"]
+    image: rhasspy/wyoming-piper:${PIPER_TAG:-latest}
+    restart: unless-stopped
+    command: ["--voice", "en_US-lessac-medium"]
+    ports:
+      - "10200:10200"
+    volumes:
+      - ${DATA_DIR:-./data}/piper:/data

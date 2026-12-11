@@ -96,7 +96,7 @@ services:
       STORE_MODEL_IN_DB: ${STORE_MODEL_IN_DB:?Set STORE_MODEL_IN_DB in.env}
       LITELLM_ENABLE_MCP_STDIO: ${LITELLM_ENABLE_MCP_STDIO:?Set LITELLM_ENABLE_MCP_STDIO in.env}
     volumes:
-      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./config/litellm/config.yaml:/app/config.yaml:ro
     depends_on:
       postgres:
         condition: service_healthy

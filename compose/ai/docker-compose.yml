@@ -75,6 +75,25 @@ services:
       timeout: 10s
       retries: 10
 
+  ollama-model-puller:
+    image: python:3.12-alpine
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - ./config/litellm/config.yaml:/app/config.yaml:ro
+      - ./scripts/pull-ollama-models.py:/app/pull-ollama-models.py:ro
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - |
+        pip install --no-cache-dir PyYAML &&
+        python pull-ollama-models.py
+    depends_on:
+      ollama:
+        condition: service_healthy
+
   litellm:
     image: ghcr.io/berriai/litellm:${LITELLM_TAG:-main-stable}
     restart: unless-stopped

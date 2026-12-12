@@ -1,0 +1,6 @@
+.env
+synapse/data/*
+!synapse/data/.gitkeep
+element/config.json
+backups/*
+!backups/.gitkeep

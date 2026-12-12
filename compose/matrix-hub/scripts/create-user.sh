@@ -8,4 +8,4 @@ if [[ -z "$username" ]]; then
 fi
 [[ "$username" =~ ^[A-Za-z0-9._=-]+$ ]] || { echo "Invalid username." >&2; exit 1; }
 docker compose exec synapse register_new_matrix_user \
-  -c /data/homeserver.yaml --user "$username" http://localhost:8008
+  -c /data/homeserver.yaml --no-admin --user "$username" http://localhost:8008

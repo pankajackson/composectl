@@ -20,9 +20,11 @@ Element Web                 Nginx gateway
 ```
 
 The `matrix-backend` Docker network is private and has no outbound route.
-Federation and registration are disabled. The gateway blocks Synapse admin API
-paths before forwarding client traffic. Database and Synapse data persist
-across container recreation. All images are version-pinned and publish ARM64
+The host-published gateway and Element Web use separate regular bridge networks
+so Docker can publish their configured ports. Federation and registration are
+disabled. The gateway blocks Synapse admin API paths before forwarding client
+traffic. Database and Synapse data persist across container recreation. All
+images are version-pinned and publish ARM64
 images: Synapse `v1.167.0`, PostgreSQL `17.12-alpine3.24`, Element Web
 `v1.12.36`, and Nginx `1.30.9-alpine3.24`.
 
@@ -86,6 +88,12 @@ PostgreSQL, registration, guest access, and federation. Existing
 `homeserver.yaml` files are left unchanged. The Element config is rendered
 from `.env` on each run; generated signing keys and secrets remain in
 `synapse/data`.
+
+The initializer adds `SYNAPSE_UID` and `SYNAPSE_GID` to `.env` if they are
+missing, using the owner of `synapse/data`. This lets Synapse write to bind
+mounts on NAS filesystems that do not allow Docker to change ownership to the
+image's default UID 991. If you intentionally use another owner, set both
+values in `.env` before initialization.
 
 ```sh
 ./scripts/init.sh

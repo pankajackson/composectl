@@ -10,17 +10,32 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
+# The official image drops privileges to UID/GID. Match the owner of this
+# bind-mounted directory by default; this also works on NAS filesystems where
+# Docker cannot chown the mount to the image's default 991:991.
+mkdir -p synapse/data
+if ! grep -qE '^SYNAPSE_UID=' .env; then
+  printf '\nSYNAPSE_UID=%s\n' "$(stat -c '%u' synapse/data)" >> .env
+fi
+if ! grep -qE '^SYNAPSE_GID=' .env; then
+  printf 'SYNAPSE_GID=%s\n' "$(stat -c '%g' synapse/data)" >> .env
+fi
+
 set -a
 # shellcheck disable=SC1091
 source .env
 set +a
 
-for name in MATRIX_SERVER_NAME SYNAPSE_PUBLIC_BASEURL ELEMENT_WEB_URL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD SYNAPSE_DB_PASSWORD SYNAPSE_HOST_PORT ELEMENT_HOST_PORT TZ; do
+for name in MATRIX_SERVER_NAME SYNAPSE_PUBLIC_BASEURL ELEMENT_WEB_URL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD SYNAPSE_DB_PASSWORD SYNAPSE_HOST_PORT ELEMENT_HOST_PORT TZ SYNAPSE_UID SYNAPSE_GID; do
   if [[ -z "${!name:-}" ]]; then
     echo "Required .env value is empty: $name" >&2
     exit 1
   fi
 done
+[[ "$SYNAPSE_UID" =~ ^[0-9]+$ && "$SYNAPSE_GID" =~ ^[0-9]+$ ]] || {
+  echo "SYNAPSE_UID and SYNAPSE_GID must be numeric IDs." >&2
+  exit 1
+}
 if [[ "$POSTGRES_PASSWORD" != "$SYNAPSE_DB_PASSWORD" ]]; then
   echo "POSTGRES_PASSWORD and SYNAPSE_DB_PASSWORD must match for this single-role setup." >&2
   exit 1
@@ -31,7 +46,7 @@ if [[ "$POSTGRES_PASSWORD" == "replace-with-a-long-random-password" ]]; then
 fi
 
 mkdir -p synapse/data backups
-chmod 755 synapse/data
+chmod 750 synapse/data
 chmod 700 backups
 
 if [[ ! -e synapse/data/homeserver.yaml ]]; then

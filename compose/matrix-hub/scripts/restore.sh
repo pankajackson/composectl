@@ -24,6 +24,7 @@ docker compose exec -T postgres pg_restore --clean --if-exists --exit-on-error \
   --no-owner --role="$POSTGRES_USER" -U "$POSTGRES_USER" -d "$POSTGRES_DB" < "$backup/postgres.dump"
 find synapse/data -mindepth 1 -maxdepth 1 ! -name .gitkeep -exec rm -rf -- {} +
 tar -xzf "$backup/synapse-data.tar.gz" -C synapse
-docker compose run --rm --no-deps --entrypoint chown synapse -R 991:991 /data
+docker compose run --rm --no-deps --entrypoint chown synapse -R \
+  "$SYNAPSE_UID:$SYNAPSE_GID" /data
 docker compose start synapse
 echo "Restore complete. Check ./scripts/status.sh and ./scripts/validate.sh."

@@ -10,16 +10,22 @@ if [[ "$POSTGRES_PASSWORD" == "replace-with-a-long-random-password" ]]; then
   exit 1
 fi
 
-mkdir -p /data /opt/matrix/element
+mkdir -p /config /data
 
-if [[ ! -e /data/homeserver.yaml ]]; then
+if [[ ! -e /config/homeserver.yaml ]]; then
+  if [[ -s /postgres-state/PG_VERSION ]]; then
+    echo "PostgreSQL already has data but /config/homeserver.yaml is missing." >&2
+    echo "Refusing to generate a new signing key over an existing Matrix database." >&2
+    echo "Restore config/synapse from a backup before starting this stack." >&2
+    exit 1
+  fi
   echo "Generating initial Synapse configuration for $MATRIX_SERVER_NAME..."
-  touch /data/.matrix-hub-init-pending
+  touch /config/.matrix-hub-init-pending
   env UID="$SYNAPSE_UID" GID="$SYNAPSE_GID" /start.py generate
 fi
 
-if [[ ! -s /data/homeserver.yaml ]]; then
-  echo "Synapse did not create /data/homeserver.yaml." >&2
+if [[ ! -s /config/homeserver.yaml ]]; then
+  echo "Synapse did not create /config/homeserver.yaml." >&2
   exit 1
 fi
 
@@ -31,8 +37,8 @@ from pathlib import Path
 import yaml
 
 
-config_path = Path("/data/homeserver.yaml")
-pending_path = Path("/data/.matrix-hub-init-pending")
+config_path = Path("/config/homeserver.yaml")
+pending_path = Path("/config/.matrix-hub-init-pending")
 with config_path.open(encoding="utf-8") as source:
     config = yaml.safe_load(source)
 
@@ -42,6 +48,15 @@ if actual_server_name != expected_server_name:
     raise SystemExit(
         f"Configured server_name is {actual_server_name!r}, but .env has "
         f"{expected_server_name!r}. Restore the original MATRIX_SERVER_NAME."
+    )
+
+signing_key_path = Path(config["signing_key_path"])
+if not signing_key_path.is_absolute():
+    signing_key_path = Path("/config") / signing_key_path
+if not signing_key_path.is_file():
+    raise SystemExit(
+        f"Synapse signing key is missing at {signing_key_path}. "
+        "Restore config/synapse from a matching backup."
     )
 
 if pending_path.exists():

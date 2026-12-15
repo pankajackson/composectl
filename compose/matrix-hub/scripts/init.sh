@@ -12,6 +12,16 @@ fi
 
 mkdir -p /config /data
 
+data_owner="$(stat -c '%u:%g' /data)"
+target_data_owner="${SYNAPSE_DATA_OWNER:-$SYNAPSE_UID:$SYNAPSE_GID}"
+if [[ "$data_owner" != "$target_data_owner" ]]; then
+  echo "Setting ownership on Synapse data directory to $target_data_owner..."
+  if ! chown -R "$target_data_owner" /data; then
+    echo "Could not set ownership on /data. Check DATA_DIR/synapse permissions and use a filesystem that supports chown." >&2
+    exit 1
+  fi
+fi
+
 if [[ ! -e /config/homeserver.yaml ]]; then
   if [[ -s /postgres-state/PG_VERSION ]]; then
     echo "PostgreSQL data already exists but /config/homeserver.yaml is missing." >&2

@@ -84,6 +84,8 @@ docker compose logs -f
 
 Compose starts `init` first. It generates Synapse's config and signing key
 only for a new database and applies the PostgreSQL/private-server settings.
+It also sets ownership on the Synapse data directory when it does not match
+`SYNAPSE_UID:SYNAPSE_GID`.
 PostgreSQL, Synapse, the gateway, and Element wait for successful
 initialization. The admin bootstrap waits for Synapse's health check. Existing
 Synapse config is checked and kept unchanged. Element's runtime config is

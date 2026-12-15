@@ -14,7 +14,7 @@ mkdir -p /config /data
 
 if [[ ! -e /config/homeserver.yaml ]]; then
   if [[ -s /postgres-state/PG_VERSION ]]; then
-    echo "PostgreSQL already has data but /config/homeserver.yaml is missing." >&2
+    echo "PostgreSQL data already exists but /config/homeserver.yaml is missing." >&2
     echo "Refusing to generate a new signing key over an existing Matrix database." >&2
     echo "Restore config/synapse from a backup before starting this stack." >&2
     exit 1

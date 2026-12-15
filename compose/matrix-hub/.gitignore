@@ -11,6 +11,9 @@ config/element/config.json
 data/synapse/*
 !data/synapse/.gitkeep
 
+# PostgreSQL creates its data directory on first start.
+data/postgres/
+
 # Backup archives contain credentials, signing keys and message history.
 backup/*
 !backup/.gitkeep

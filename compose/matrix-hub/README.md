@@ -3,18 +3,20 @@
 This Compose project runs Synapse, PostgreSQL, Element Web, and an Nginx gateway
 for a private LAN Matrix deployment. Run `docker compose up` to start the
 one-shot initializer and then the services. Run `docker compose down` to stop
-them. The PostgreSQL database remains in its existing Compose named volume.
+them. PostgreSQL data is stored on the host under `data/postgres` by default.
 
 ## Directory layout
 
 ```text
 compose.yml
+compose.legacy-volume.yml     One-time export overlay for the old database volume
 .env                         Local settings and credentials; ignored by Git
 config/
   synapse/                   Generated homeserver config, signing key, secrets
   nginx/synapse.conf         LAN gateway and admin API blocks
 data/
   synapse/                   Synapse media and application data
+  postgres/                  PostgreSQL database files; ignored by Git
 backup/                      Database/config/data backup sets; ignored by Git
 scripts/
   init.sh                    Runs inside the one-shot init container
@@ -26,8 +28,11 @@ scripts/
 ```
 
 Synapse's config directory is mounted at `/config` and its data directory at
-`/data`. PostgreSQL stays in the Compose `postgres-data` named volume so the
-existing database is preserved during this layout change. No PostgreSQL port is
+`/data`. PostgreSQL uses a host bind mount at
+`${DATA_DIR:-./data}/postgres`; set `DATA_DIR` in `.env` to store it elsewhere.
+It must be on a local POSIX filesystem. SMB/CIFS shares do not support the
+permission changes PostgreSQL needs for its data directory. The PostgreSQL
+files remain on the host after `docker compose down`. No PostgreSQL port is
 published to the host.
 
 ## Startup and configuration
@@ -83,7 +88,7 @@ initialization. The admin bootstrap waits for Synapse's health check. Existing
 Synapse config is checked and kept unchanged. Element's runtime config is
 provided directly by Compose from the required `.env` values.
 
-The initializer checks the existing PostgreSQL volume before generating a
+The initializer checks the PostgreSQL data directory before generating a
 homeserver config. If the database already has data but
 `config/synapse/homeserver.yaml` is missing, it stops instead of creating a new
 signing key against that database. Restore `config/synapse` from a matching
@@ -95,8 +100,30 @@ Stop and remove containers and networks:
 docker compose down
 ```
 
-This keeps the PostgreSQL named volume and `data/synapse`. Do not add `-v`
-unless you intend to delete the database volume.
+This leaves PostgreSQL files in `${DATA_DIR:-./data}/postgres` and Synapse data
+in `data/synapse`. Removing containers does not remove these host files.
+
+### Move an existing named-volume database
+
+If this installation still uses the old `matrix-hub_postgres-data` Compose
+volume, set `DATA_DIR` to a directory on a local POSIX filesystem first. Then
+export the old volume and restore its logical backup into the new bind mount.
+The bind directory starts empty; starting it without restoring would bring up
+an empty database while leaving the old volume untouched.
+
+```sh
+docker compose down
+docker compose -f compose.yml -f compose.legacy-volume.yml up -d --no-deps postgres
+COMPOSE_FILE=compose.yml:compose.legacy-volume.yml ./scripts/backup.sh
+docker compose -f compose.yml -f compose.legacy-volume.yml down
+./scripts/restore.sh backup/YYYYMMDD-HHMMSS
+```
+
+Replace `backup/YYYYMMDD-HHMMSS` with the directory printed by `backup.sh`.
+The override is only for exporting the old database; regular `docker compose up`
+uses the host bind mount. Restore starts PostgreSQL on the new host
+directory, restores the dump and Synapse files, then starts the stack. Keep the
+old volume until you have confirmed the restored stack works.
 
 Useful Compose inspection commands:
 

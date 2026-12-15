@@ -13,6 +13,7 @@ compose.yml
 config/
   synapse/                   Generated homeserver config, signing key, secrets
   nginx/synapse.conf         LAN gateway and admin API blocks
+  nginx/synapse-admin.conf   Separate API gateway for the admin UI
 data/
   synapse/                   Synapse media and application data (default DATA_DIR)
   postgresql/                PostgreSQL database files (default DATA_DIR)
@@ -54,8 +55,29 @@ of every Matrix user ID, such as `@alice:matrix.local`, and cannot easily be
 changed later. Set `SYNAPSE_PUBLIC_BASEURL` to the URL clients use to reach
 Synapse, for example `http://192.168.1.50:8008/`, and set `ELEMENT_WEB_URL` to
 Element's LAN URL, for example `http://192.168.1.50:8080/`. Ports are
-configurable with `SYNAPSE_HOST_PORT` and `ELEMENT_HOST_PORT`; `TZ` defaults to
-`Asia/Kolkata`.
+configurable with `SYNAPSE_HOST_PORT` and `ELEMENT_HOST_PORT`.
+
+Synapse Admin is served at `http://<pi-lan-ip>:8081/`. Its separate API gateway
+uses host port `8009`; set `SYNAPSE_ADMIN_API_URL` to a browser-reachable
+address on that port, such as `http://192.168.1.50:8009` (without a trailing
+slash). `localhost` works only when the browser is on the Docker host. The UI
+restricts homeserver selection to this URL. Keep both ports on a trusted LAN.
+`TZ` defaults to `Asia/Kolkata`.
+
+The host ports and container ports are separate. Both Nginx gateway containers
+listen on container port `8008`; the admin gateway forwards to Synapse at
+`synapse:8008`. Compose publishes each gateway on a different host port:
+
+| Host port | Service | Container port | Purpose |
+| --- | --- | --- | --- |
+| `8008` | `synapse-gateway` | `8008` | Matrix client API; admin paths blocked |
+| `8009` | `synapse-admin-gateway` | `8008` | Matrix API used by Synapse Admin; forwards to `synapse:8008` |
+| `8080` | `element` | `8080` | Element Web |
+| `8081` | `synapse-admin` | `80` | Synapse Admin web UI |
+
+In short, open `http://<host-ip>:8081/` for the admin UI. The UI then contacts
+`SYNAPSE_ADMIN_API_URL`, normally `http://<host-ip>:8009`. Both addresses must
+use an IP or hostname reachable from the browser.
 
 Set `MATRIX_ADMIN_USERNAME` and `MATRIX_ADMIN_PASSWORD` in `.env`. The
 one-shot `admin-bootstrap` service creates that account as a homeserver
@@ -64,6 +86,11 @@ the account ready to use. Choose a strong password and protect `.env` like a
 credential file. The bootstrap skips an existing account without changing its
 password or privileges; changing these `.env` values later does not update the
 existing Matrix account.
+
+Use Synapse Admin to manage users, rooms, and other homeserver settings. Sign
+in with a Synapse administrator account, such as
+`@admin:<MATRIX_SERVER_NAME>`. The regular Synapse gateway continues to block
+admin API paths; the UI uses its separate API port.
 
 Every required Compose variable has a missing-value error. Compose will stop
 before creating services and identify any empty or missing setting.
@@ -193,10 +220,11 @@ before upgrading Synapse or PostgreSQL.
   `docker compose logs <service>`.
 - For LAN access, verify the configured address, host firewall, and ports.
   `http://<pi-lan-ip>:8008/_matrix/client/versions` should return JSON.
-- Keep ports `8008` and `8080` on a trusted LAN. HTTP is not encrypted.
-- Synapse and PostgreSQL share a private Docker network. Only the gateway
-  publishes the Synapse client API; it blocks admin API paths. Element has a
-  separate published web port.
+- Keep ports `8008`, `8009`, `8080`, and `8081` on a trusted LAN. HTTP is not
+  encrypted.
+- Synapse and PostgreSQL share a private Docker network. The regular gateway
+  publishes the Synapse client API and blocks admin API paths. The admin UI
+  uses a separate API gateway and web port; Element has its own web port.
 - Federation, guest access, public registration, and 3PID lookup are disabled.
 - `.env`, Synapse config and signing keys, data, and backups are excluded from
   Git. Restrict host and backup access.

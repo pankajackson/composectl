@@ -14,8 +14,8 @@ config/
   synapse/                   Generated homeserver config, signing key, secrets
   nginx/synapse.conf         LAN gateway and admin API blocks
   element/
-    config.json.template     Element config source
-    config.json              Generated config; ignored by Git
+    config.json.template     Element config template
+    config.json              Rendered copy for review; ignored by Git
 data/
   synapse/                   Synapse media and application data
 backup/                      Database/config/data backup sets; ignored by Git
@@ -72,9 +72,11 @@ docker compose logs -f
 
 Compose starts `init` first. It generates Synapse's config and signing key
 only for a new database, applies the PostgreSQL/private-server settings, then
-renders Element's config. PostgreSQL, Synapse, the gateway, and Element wait
-for successful initialization. Existing Synapse config is checked and kept
-unchanged.
+renders an Element config copy in `config/element/config.json`. PostgreSQL,
+Synapse, the gateway, and Element wait for successful initialization. Existing
+Synapse config is checked and kept unchanged. Element's runtime config is
+provided by Compose from the same required `.env` values; this avoids a bind
+mount to a file that does not exist yet when Compose creates containers.
 
 The initializer checks the existing PostgreSQL volume before generating a
 homeserver config. If the database already has data but

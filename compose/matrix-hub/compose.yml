@@ -114,13 +114,9 @@ services:
       ELEMENT_WEB_PORT: "8080"
     ports:
       - "${ELEMENT_HOST_PORT:?Set ELEMENT_HOST_PORT in .env}:8080"
-    volumes:
-      - type: bind
-        source: ./config/element/config.json
+    configs:
+      - source: element-web-config
         target: /app/config.json
-        read_only: true
-        bind:
-          create_host_path: false
     networks:
       - element-edge
     depends_on:
@@ -141,3 +137,27 @@ networks:
 
 volumes:
   postgres-data:
+
+configs:
+  element-web-config:
+    content: |
+      {
+        "default_server_config": {
+          "m.homeserver": {
+            "base_url": "${SYNAPSE_PUBLIC_BASEURL:?Set SYNAPSE_PUBLIC_BASEURL in .env}",
+            "server_name": "${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}"
+          }
+        },
+        "disable_custom_urls": true,
+        "disable_guests": true,
+        "disable_3pid_login": true,
+        "disable_login_language_selector": true,
+        "enable_presence_by_hs_url": {
+          "${SYNAPSE_PUBLIC_BASEURL:?Set SYNAPSE_PUBLIC_BASEURL in .env}": false
+        },
+        "integrations_ui_url": "",
+        "integrations_rest_url": "",
+        "room_directory": {
+          "servers": []
+        }
+      }

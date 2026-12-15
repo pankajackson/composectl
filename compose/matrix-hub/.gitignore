@@ -4,15 +4,11 @@
 config/synapse/*
 !config/synapse/.gitkeep
 
-# Legacy generated Element config from earlier initializations.
-config/element/config.json
-
-# User media and Synapse application data.
+# Application data under the default DATA_DIR.
 data/synapse/*
 !data/synapse/.gitkeep
 
-# PostgreSQL creates its data directory on first start.
-data/postgres/
+data/postgresql/
 
 # Backup archives contain credentials, signing keys and message history.
 backup/*

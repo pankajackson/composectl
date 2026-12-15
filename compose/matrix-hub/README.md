@@ -3,20 +3,19 @@
 This Compose project runs Synapse, PostgreSQL, Element Web, and an Nginx gateway
 for a private LAN Matrix deployment. Run `docker compose up` to start the
 one-shot initializer and then the services. Run `docker compose down` to stop
-them. PostgreSQL data is stored on the host under `data/postgres` by default.
+them. Application data is stored under `${DATA_DIR:-./data}` on the host.
 
 ## Directory layout
 
 ```text
 compose.yml
-compose.legacy-volume.yml     One-time export overlay for the old database volume
 .env                         Local settings and credentials; ignored by Git
 config/
   synapse/                   Generated homeserver config, signing key, secrets
   nginx/synapse.conf         LAN gateway and admin API blocks
 data/
-  synapse/                   Synapse media and application data
-  postgres/                  PostgreSQL database files; ignored by Git
+  synapse/                   Synapse media and application data (default DATA_DIR)
+  postgresql/                PostgreSQL database files (default DATA_DIR)
 backup/                      Database/config/data backup sets; ignored by Git
 scripts/
   init.sh                    Runs inside the one-shot init container
@@ -28,12 +27,14 @@ scripts/
 ```
 
 Synapse's config directory is mounted at `/config` and its data directory at
-`/data`. PostgreSQL uses a host bind mount at
-`${DATA_DIR:-./data}/postgres`; set `DATA_DIR` in `.env` to store it elsewhere.
-It must be on a local POSIX filesystem. SMB/CIFS shares do not support the
-permission changes PostgreSQL needs for its data directory. The PostgreSQL
-files remain on the host after `docker compose down`. No PostgreSQL port is
-published to the host.
+`/data`. `DATA_DIR` is the host-side base directory for application data.
+Synapse uses `${DATA_DIR:-./data}/synapse`; PostgreSQL uses
+`${DATA_DIR:-./data}/postgresql`. Set `DATA_DIR` in `.env` to choose another
+location. PostgreSQL's directory must be on a local POSIX filesystem; SMB/CIFS
+shares do not support the permission changes PostgreSQL requires. These files
+remain on the host after `docker compose down`. No PostgreSQL port is published
+to the host. Element Web has no persistent data directory in this stack; its
+runtime config is supplied directly by Compose.
 
 ## Startup and configuration
 
@@ -45,8 +46,8 @@ cp .env.example .env
 
 Set a strong random password and copy the same value to `POSTGRES_PASSWORD` and
 `SYNAPSE_DB_PASSWORD`. Set `SYNAPSE_UID` and `SYNAPSE_GID` to the owner IDs of
-`config/synapse` and `data/synapse` on the Docker host; `1000:1000` is common on
-Raspberry Pi installations.
+`config/synapse` and `${DATA_DIR:-./data}/synapse` on the Docker host; `1000:1000`
+is common on Raspberry Pi installations.
 
 Choose `MATRIX_SERVER_NAME` before the first initialization. It becomes part
 of every Matrix user ID, such as `@alice:matrix.local`, and cannot easily be
@@ -100,30 +101,9 @@ Stop and remove containers and networks:
 docker compose down
 ```
 
-This leaves PostgreSQL files in `${DATA_DIR:-./data}/postgres` and Synapse data
-in `data/synapse`. Removing containers does not remove these host files.
-
-### Move an existing named-volume database
-
-If this installation still uses the old `matrix-hub_postgres-data` Compose
-volume, set `DATA_DIR` to a directory on a local POSIX filesystem first. Then
-export the old volume and restore its logical backup into the new bind mount.
-The bind directory starts empty; starting it without restoring would bring up
-an empty database while leaving the old volume untouched.
-
-```sh
-docker compose down
-docker compose -f compose.yml -f compose.legacy-volume.yml up -d --no-deps postgres
-COMPOSE_FILE=compose.yml:compose.legacy-volume.yml ./scripts/backup.sh
-docker compose -f compose.yml -f compose.legacy-volume.yml down
-./scripts/restore.sh backup/YYYYMMDD-HHMMSS
-```
-
-Replace `backup/YYYYMMDD-HHMMSS` with the directory printed by `backup.sh`.
-The override is only for exporting the old database; regular `docker compose up`
-uses the host bind mount. Restore starts PostgreSQL on the new host
-directory, restores the dump and Synapse files, then starts the stack. Keep the
-old volume until you have confirmed the restored stack works.
+This leaves PostgreSQL files in `${DATA_DIR:-./data}/postgresql` and Synapse
+data in `${DATA_DIR:-./data}/synapse`. Removing containers does not remove
+these host files.
 
 Useful Compose inspection commands:
 
@@ -168,7 +148,8 @@ on a trusted network and configure TLS before allowing remote access.
 ## Backup and restore
 
 Create a consistent backup. The script pauses Synapse while it dumps
-PostgreSQL and archives both `config/synapse` and `data/synapse`:
+PostgreSQL and archives both `config/synapse` and
+`${DATA_DIR:-./data}/synapse`:
 
 ```sh
 ./scripts/backup.sh

@@ -21,6 +21,7 @@ data/
 backup/                      Database/config/data backup sets; ignored by Git
 scripts/
   init.sh                    Runs inside the one-shot init container
+  bootstrap-admin.sh         Runs after Synapse is healthy
   create-admin.sh
   create-user.sh
   backup.sh
@@ -53,6 +54,14 @@ Element's LAN URL, for example `http://192.168.1.50:8080/`. Ports are
 configurable with `SYNAPSE_HOST_PORT` and `ELEMENT_HOST_PORT`; `TZ` defaults to
 `Asia/Kolkata`.
 
+Set `MATRIX_ADMIN_USERNAME` and `MATRIX_ADMIN_PASSWORD` in `.env`. The
+one-shot `admin-bootstrap` service creates that account as a homeserver
+administrator after Synapse is healthy, so `docker compose up` finishes with
+the account ready to use. Choose a strong password and protect `.env` like a
+credential file. The bootstrap skips an existing account without changing its
+password or privileges; changing these `.env` values later does not update the
+existing Matrix account.
+
 Every required Compose variable has a missing-value error. Compose will stop
 before creating services and identify any empty or missing setting.
 
@@ -73,8 +82,9 @@ docker compose logs -f
 Compose starts `init` first. It generates Synapse's config and signing key
 only for a new database, applies the PostgreSQL/private-server settings, then
 renders an Element config copy in `config/element/config.json`. PostgreSQL,
-Synapse, the gateway, and Element wait for successful initialization. Existing
-Synapse config is checked and kept unchanged. Element's runtime config is
+Synapse, the gateway, and Element wait for successful initialization. The
+admin bootstrap waits for Synapse's health check. Existing Synapse config is
+checked and kept unchanged. Element's runtime config is
 provided by Compose from the same required `.env` values; this avoids a bind
 mount to a file that does not exist yet when Compose creates containers.
 
@@ -102,9 +112,10 @@ docker compose logs init
 docker compose logs synapse
 ```
 
-## Create users
+## Create additional users
 
-Create the first homeserver administrator after startup:
+The initial homeserver administrator is created automatically from `.env`.
+Keep the existing scripts for additional administrator or regular accounts:
 
 ```sh
 ./scripts/create-admin.sh

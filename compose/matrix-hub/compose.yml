@@ -85,6 +85,22 @@ services:
       retries: 6
       start_period: 60s
 
+  admin-bootstrap:
+    image: matrixdotorg/synapse:v1.167.0
+    entrypoint: ["/bin/bash", "/opt/matrix/bootstrap-admin.sh"]
+    restart: "no"
+    environment:
+      MATRIX_ADMIN_USERNAME: "${MATRIX_ADMIN_USERNAME:?Set MATRIX_ADMIN_USERNAME in .env}"
+      MATRIX_ADMIN_PASSWORD: "${MATRIX_ADMIN_PASSWORD:?Set MATRIX_ADMIN_PASSWORD in .env}"
+    volumes:
+      - ./config/synapse:/config:ro
+      - ./scripts/bootstrap-admin.sh:/opt/matrix/bootstrap-admin.sh:ro
+    networks:
+      - matrix-backend
+    depends_on:
+      synapse:
+        condition: service_healthy
+
   synapse-gateway:
     image: nginx:1.30.9-alpine3.24
     restart: unless-stopped
@@ -97,6 +113,8 @@ services:
       - gateway-edge
     depends_on:
       init:
+        condition: service_completed_successfully
+      admin-bootstrap:
         condition: service_completed_successfully
       synapse:
         condition: service_healthy
@@ -121,6 +139,8 @@ services:
       - element-edge
     depends_on:
       init:
+        condition: service_completed_successfully
+      admin-bootstrap:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"]

@@ -13,9 +13,6 @@ compose.yml
 config/
   synapse/                   Generated homeserver config, signing key, secrets
   nginx/synapse.conf         LAN gateway and admin API blocks
-  element/
-    config.json.template     Element config template
-    config.json              Rendered copy for review; ignored by Git
 data/
   synapse/                   Synapse media and application data
 backup/                      Database/config/data backup sets; ignored by Git
@@ -80,13 +77,11 @@ docker compose logs -f
 ```
 
 Compose starts `init` first. It generates Synapse's config and signing key
-only for a new database, applies the PostgreSQL/private-server settings, then
-renders an Element config copy in `config/element/config.json`. PostgreSQL,
-Synapse, the gateway, and Element wait for successful initialization. The
-admin bootstrap waits for Synapse's health check. Existing Synapse config is
-checked and kept unchanged. Element's runtime config is
-provided by Compose from the same required `.env` values; this avoids a bind
-mount to a file that does not exist yet when Compose creates containers.
+only for a new database and applies the PostgreSQL/private-server settings.
+PostgreSQL, Synapse, the gateway, and Element wait for successful
+initialization. The admin bootstrap waits for Synapse's health check. Existing
+Synapse config is checked and kept unchanged. Element's runtime config is
+provided directly by Compose from the required `.env` values.
 
 The initializer checks the existing PostgreSQL volume before generating a
 homeserver config. If the database already has data but
@@ -193,5 +188,5 @@ before upgrading Synapse or PostgreSQL.
   publishes the Synapse client API; it blocks admin API paths. Element has a
   separate published web port.
 - Federation, guest access, public registration, and 3PID lookup are disabled.
-- `.env`, Synapse config and signing keys, generated Element config, data, and
-  backups are excluded from Git. Restrict host and backup access.
+- `.env`, Synapse config and signing keys, data, and backups are excluded from
+  Git. Restrict host and backup access.

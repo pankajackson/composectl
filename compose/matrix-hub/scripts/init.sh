@@ -30,7 +30,6 @@ if [[ ! -s /config/homeserver.yaml ]]; then
 fi
 
 python - <<'PY'
-import json
 import os
 from pathlib import Path
 
@@ -87,17 +86,7 @@ if pending_path.exists():
     pending_path.unlink()
 else:
     print("Existing Synapse configuration found; leaving it unchanged.")
-
-template_path = Path("/opt/matrix/element/config.json.template")
-element_config_path = Path("/opt/matrix/element/config.json")
-template = template_path.read_text(encoding="utf-8")
-rendered = template.replace("__MATRIX_SERVER_NAME__", expected_server_name)
-rendered = rendered.replace(
-    "__SYNAPSE_PUBLIC_BASEURL__", os.environ["SYNAPSE_PUBLIC_BASEURL"]
-)
-json.loads(rendered)
-element_config_path.write_text(rendered, encoding="utf-8")
-print(f"Element Web will be available at {os.environ['ELEMENT_WEB_URL']}")
 PY
 
+echo "Element Web will be available at ${ELEMENT_WEB_URL}"
 echo "Initialization completed."

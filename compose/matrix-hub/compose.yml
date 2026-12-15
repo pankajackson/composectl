@@ -26,7 +26,6 @@ services:
       - ./data/synapse:/data
       - postgres-data:/postgres-state:ro
       - ./scripts/init.sh:/opt/matrix/init.sh:ro
-      - ./config/element:/opt/matrix/element
     networks:
       - matrix-backend
 

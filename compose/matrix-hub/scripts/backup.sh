@@ -3,9 +3,6 @@ set -Eeuo pipefail
 umask 077
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-set -a
-source .env
-set +a
 
 stamp="$(date +%Y%m%d-%H%M%S)"
 destination="backups/$stamp"
@@ -20,6 +17,7 @@ restart_synapse() {
 }
 trap restart_synapse EXIT
 
-docker compose exec -T postgres pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" > "$destination/postgres.dump"
+docker compose exec -T postgres sh -c \
+  'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$destination/postgres.dump"
 tar -czf "$destination/synapse-data.tar.gz" -C synapse data
 printf 'Backup written to %s\n' "$destination"

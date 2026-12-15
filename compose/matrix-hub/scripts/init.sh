@@ -1,86 +1,88 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
-
-if [[ ! -f .env ]]; then
-  cp .env.example .env
-  echo "Created .env from .env.example. Edit it and run this script again." >&2
-  exit 1
-fi
-
-# The official image drops privileges to UID/GID. Match the owner of this
-# bind-mounted directory by default; this also works on NAS filesystems where
-# Docker cannot chown the mount to the image's default 991:991.
-mkdir -p synapse/data
-if ! grep -qE '^SYNAPSE_UID=' .env; then
-  printf '\nSYNAPSE_UID=%s\n' "$(stat -c '%u' synapse/data)" >> .env
-fi
-if ! grep -qE '^SYNAPSE_GID=' .env; then
-  printf 'SYNAPSE_GID=%s\n' "$(stat -c '%g' synapse/data)" >> .env
-fi
-
-set -a
-# shellcheck disable=SC1091
-source .env
-set +a
-
-for name in MATRIX_SERVER_NAME SYNAPSE_PUBLIC_BASEURL ELEMENT_WEB_URL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD SYNAPSE_DB_PASSWORD SYNAPSE_HOST_PORT ELEMENT_HOST_PORT TZ SYNAPSE_UID SYNAPSE_GID; do
-  if [[ -z "${!name:-}" ]]; then
-    echo "Required .env value is empty: $name" >&2
-    exit 1
-  fi
-done
-[[ "$SYNAPSE_UID" =~ ^[0-9]+$ && "$SYNAPSE_GID" =~ ^[0-9]+$ ]] || {
-  echo "SYNAPSE_UID and SYNAPSE_GID must be numeric IDs." >&2
-  exit 1
-}
 if [[ "$POSTGRES_PASSWORD" != "$SYNAPSE_DB_PASSWORD" ]]; then
   echo "POSTGRES_PASSWORD and SYNAPSE_DB_PASSWORD must match for this single-role setup." >&2
   exit 1
 fi
 if [[ "$POSTGRES_PASSWORD" == "replace-with-a-long-random-password" ]]; then
-  echo "Change the example database password in .env before continuing." >&2
+  echo "Set a real database password in .env before starting the stack." >&2
   exit 1
 fi
 
-mkdir -p synapse/data backups
-chmod 750 synapse/data
-chmod 700 backups
+mkdir -p /data /opt/matrix/element
 
-if [[ ! -e synapse/data/homeserver.yaml ]]; then
+if [[ ! -e /data/homeserver.yaml ]]; then
   echo "Generating initial Synapse configuration for $MATRIX_SERVER_NAME..."
-  touch synapse/data/.matrix-hub-init-pending
-  docker compose run --rm --no-deps synapse generate
+  touch /data/.matrix-hub-init-pending
+  env UID="$SYNAPSE_UID" GID="$SYNAPSE_GID" /start.py generate
 fi
 
-if [[ ! -s synapse/data/homeserver.yaml ]]; then
-  echo "Synapse did not create synapse/data/homeserver.yaml." >&2
+if [[ ! -s /data/homeserver.yaml ]]; then
+  echo "Synapse did not create /data/homeserver.yaml." >&2
   exit 1
 fi
 
-if [[ -e synapse/data/.matrix-hub-init-pending ]]; then
-  docker compose run --rm --no-deps --entrypoint python synapse /opt/matrix/configure_synapse.py
-  rm synapse/data/.matrix-hub-init-pending
-else
-  echo "Existing Synapse configuration found; leaving it unchanged."
-fi
-
-python3 - "$ROOT" "$MATRIX_SERVER_NAME" "$SYNAPSE_PUBLIC_BASEURL" <<'PY'
+python - <<'PY'
 import json
-import pathlib
-import sys
+import os
+from pathlib import Path
 
-root = pathlib.Path(sys.argv[1])
-server_name, homeserver_url = sys.argv[2:]
-template = (root / "element/config.json.template").read_text()
-rendered = template.replace("__MATRIX_SERVER_NAME__", server_name)
-rendered = rendered.replace("__SYNAPSE_PUBLIC_BASEURL__", homeserver_url)
+import yaml
+
+
+config_path = Path("/data/homeserver.yaml")
+pending_path = Path("/data/.matrix-hub-init-pending")
+with config_path.open(encoding="utf-8") as source:
+    config = yaml.safe_load(source)
+
+expected_server_name = os.environ["MATRIX_SERVER_NAME"]
+actual_server_name = config.get("server_name")
+if actual_server_name != expected_server_name:
+    raise SystemExit(
+        f"Configured server_name is {actual_server_name!r}, but .env has "
+        f"{expected_server_name!r}. Restore the original MATRIX_SERVER_NAME."
+    )
+
+if pending_path.exists():
+    config["public_baseurl"] = os.environ["SYNAPSE_PUBLIC_BASEURL"]
+    config["enable_registration"] = False
+    config["enable_registration_without_verification"] = False
+    config["allow_guest_access"] = False
+    config["enable_3pid_lookup"] = False
+    config["federation_domain_whitelist"] = []
+    for listener in config.get("listeners", []):
+        if listener.get("port") == 8008:
+            listener["x_forwarded"] = True
+
+    config["database"] = {
+        "name": "psycopg2",
+        "args": {
+            "user": os.environ["POSTGRES_USER"],
+            "password": os.environ["SYNAPSE_DB_PASSWORD"],
+            "database": os.environ["POSTGRES_DB"],
+            "host": "postgres",
+            "port": 5432,
+            "cp_min": 5,
+            "cp_max": 10,
+        },
+    }
+    with config_path.open("w", encoding="utf-8") as destination:
+        yaml.safe_dump(config, destination, sort_keys=False)
+    pending_path.unlink()
+else:
+    print("Existing Synapse configuration found; leaving it unchanged.")
+
+template_path = Path("/opt/matrix/element/config.json.template")
+element_config_path = Path("/opt/matrix/element/config.json")
+template = template_path.read_text(encoding="utf-8")
+rendered = template.replace("__MATRIX_SERVER_NAME__", expected_server_name)
+rendered = rendered.replace(
+    "__SYNAPSE_PUBLIC_BASEURL__", os.environ["SYNAPSE_PUBLIC_BASEURL"]
+)
 json.loads(rendered)
-(root / "element/config.json").write_text(rendered)
+element_config_path.write_text(rendered, encoding="utf-8")
+print(f"Element Web will be available at {os.environ['ELEMENT_WEB_URL']}")
 PY
-chmod 640 synapse/data/homeserver.yaml element/config.json
 
-echo "Initialization is ready. Generated Synapse configuration and secrets are ignored by Git."
-echo "Review synapse/data/homeserver.yaml, then start with: ./scripts/start.sh"
+echo "Initialization completed."

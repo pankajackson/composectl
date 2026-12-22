@@ -6,14 +6,14 @@ services:
       - "3552:3552"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /opt/storage/arcane/data:/app/data
-      - /opt/storage/arcane/docker:/opt/docker
+      - ${ARCANE_DATA_BASE_DIR}/data:/app/data
+      - ${ARCANE_DATA_BASE_DIR}/docker:/opt/docker
     environment:
-      - APP_URL=http://localhost:3552
-      - PUID=0
-      - PGID=0
-      - ENCRYPTION_KEY=bFYyiPd6EAeHEwzjnRX33NXqZDjW24AmuZasoV0Llwk=
-      - PROJECTS_DIRECTORY=/opt/docker
+      APP_URL: ${ARCANE_APP_URL}
+      PUID: ${ARCANE_PUID}
+      PGID: ${ARCANE_PGID}
+      ENCRYPTION_KEY: ${ARCANE_ENCRYPTION_KEY}
+      PROJECTS_DIRECTORY: /opt/docker
     cgroup: host
     restart: unless-stopped
     networks:

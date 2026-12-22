@@ -9,11 +9,11 @@ services:
       - ${ARCANE_DATA_BASE_DIR}/data:/app/data
       - ${ARCANE_DATA_BASE_DIR}/docker:/opt/docker
     environment:
-      APP_URL: ${ARCANE_APP_URL}
+      ARCANE_APP_URL: ${ARCANE_APP_URL}
       PUID: ${ARCANE_PUID}
       PGID: ${ARCANE_PGID}
-      ENCRYPTION_KEY: ${ARCANE_ENCRYPTION_KEY}
-      PROJECTS_DIRECTORY: /opt/docker
+      ARCANE_ENCRYPTION_KEY: ${ARCANE_ENCRYPTION_KEY}
+      ARCANE_PROJECTS_DIRECTORY: /opt/docker
     cgroup: host
     restart: unless-stopped
     networks:

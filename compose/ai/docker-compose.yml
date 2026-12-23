@@ -2,7 +2,7 @@ name: local-ai
 
 # ---------------------------------------------------------------------------
 # Modules (Compose profiles):
-#   (no profile)  core: postgres, redis, ollama, litellm, open-webui  -> always on
+#   (no profile)  core: postgres, redis, ollama, comfyui, litellm, open-webui  -> always on
 #   voice         faster-whisper (STT) + Piper (TTS), Wyoming protocol -> on demand
 #
 #   docker compose up -d                          # core only
@@ -74,6 +74,22 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
+
+  comfyui:
+    image: ghcr.io/jemeyer/comfyui:${COMFYUI_TAG:-latest}
+    restart: unless-stopped
+    <<: *gpu
+    ports:
+      - "${COMFYUI_PORT:-8188}:8188"
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - ${DATA_DIR:-./data}/comfyui/models:/app/models
+      - ${DATA_DIR:-./data}/comfyui/input:/app/input
+      - ${DATA_DIR:-./data}/comfyui/output:/app/output
+      - ${DATA_DIR:-./data}/comfyui/user:/app/user
+      - ${DATA_DIR:-./data}/comfyui/temp:/app/temp
 
   ollama-model-puller:
     image: python:3.12-alpine

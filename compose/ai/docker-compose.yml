@@ -91,9 +91,6 @@ services:
       - ${DATA_DIR:-./data}/comfyui/user:/comfyui/user
       - ${DATA_DIR:-./data}/comfyui/temp:/comfyui/temp
       - ${DATA_DIR:-./data}/comfyui/custom_nodes:/comfyui/custom_nodes
-    depends_on:
-      comfyui-model-puller:
-        condition: service_completed_successfully
 
   comfyui-model-puller:
     image: python:3.12-alpine
@@ -102,17 +99,15 @@ services:
       HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
     volumes:
       - ./config/comfyui/model_config.yaml:/app/model_config.yaml:ro
-      - ./scripts/pull-comfyui-assets.py:/app/pull-comfyui-assets.py:ro
+      - ./scripts/pull-comfyui-models.py:/app/pull-comfyui-models.py:ro
       - ${DATA_DIR:-./data}/comfyui/models:/app/models
-      - ${DATA_DIR:-./data}/comfyui/custom_nodes:/app/custom_nodes
     working_dir: /app
     command:
       - sh
       - -c
       - |
-        apk add --no-cache git &&
         pip install --no-cache-dir PyYAML &&
-        python pull-comfyui-assets.py
+        python pull-comfyui-models.py
 
   ollama-model-puller:
     image: python:3.12-alpine

@@ -2,7 +2,6 @@
 
 import hashlib
 import os
-import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -12,7 +11,6 @@ import yaml
 
 CONFIG_PATH = Path("/app/model_config.yaml")
 MODELS_DIR = Path("/app/models").resolve()
-CUSTOM_NODES_DIR = Path("/app/custom_nodes").resolve()
 
 
 def safe_child(root, relative):
@@ -22,7 +20,7 @@ def safe_child(root, relative):
     return path
 
 
-def valid_name(name):
+def valid_filename(name):
     if not name or name in (".", "..") or "/" in name or "\\" in name:
         raise ValueError(f"Invalid asset name: {name!r}")
     return name
@@ -38,7 +36,7 @@ def download_model(model):
 
     parsed = urllib.parse.urlparse(url)
     filename = filename or urllib.parse.unquote(Path(parsed.path).name)
-    filename = valid_name(filename)
+    filename = valid_filename(filename)
     destination = safe_child(MODELS_DIR, relative_dir) / filename
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -77,40 +75,19 @@ def download_model(model):
     print(f"Downloaded: {destination}", flush=True)
 
 
-def sync_custom_node(node):
-    name = valid_name(node.get("name", ""))
-    url = node.get("url")
-    if not url:
-        raise ValueError(f"Custom node {name!r} requires url")
-    destination = safe_child(CUSTOM_NODES_DIR, name)
-    CUSTOM_NODES_DIR.mkdir(parents=True, exist_ok=True)
-
-    if (destination / ".git").is_dir():
-        print(f"Updating custom node: {name}", flush=True)
-        subprocess.run(["git", "-C", str(destination), "pull", "--ff-only"], check=True)
-    elif destination.exists():
-        raise ValueError(f"Custom node path exists but is not a git checkout: {destination}")
-    else:
-        print(f"Cloning custom node: {name}", flush=True)
-        subprocess.run(["git", "clone", "--depth", "1", url, str(destination)], check=True)
-
-
 def main():
     with CONFIG_PATH.open(encoding="utf-8") as file:
         config = yaml.safe_load(file) or {}
 
     models = config.get("models", [])
-    nodes = config.get("custom_nodes", [])
-    if not isinstance(models, list) or not isinstance(nodes, list):
-        raise ValueError("models and custom_nodes must be YAML lists")
+    if not isinstance(models, list):
+        raise ValueError("models must be a YAML list")
 
-    print(f"Configured ComfyUI assets: {len(models)} models, {len(nodes)} custom nodes", flush=True)
+    print(f"Configured ComfyUI models: {len(models)}", flush=True)
     for model in models:
         download_model(model)
-    for node in nodes:
-        sync_custom_node(node)
 
-    print("ComfyUI asset pull complete.", flush=True)
+    print("ComfyUI model pull complete.", flush=True)
 
 
 if __name__ == "__main__":

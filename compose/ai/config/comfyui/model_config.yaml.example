@@ -1,23 +1,8 @@
-# Files are placed under /app/models/<path>/<filename>.
-# Set path to any ComfyUI model category, such as checkpoints, loras,
-# vae, controlnet, clip, diffusion_models, or upscale_models.
-models: []
-# Example:
-# models:
-#   - name: Example LoRA
-#     url: https://huggingface.co/example/repo/resolve/main/example.safetensors
-#     path: loras
-#     filename: example.safetensors
-#     sha256: optional_expected_sha256
-
-# Custom node repositories are cloned under /app/custom_nodes/<name>.
-# The puller updates an existing checkout with git pull. Node-specific
-# Python dependencies or install scripts still need the ComfyUI runtime.
-# For ReActor, after adding it here and starting the stack, run:
-# docker compose exec comfyui python custom_nodes/ComfyUI-ReActor/install.py
-# ReActor's extra model downloads can also be declared under models above.
-custom_nodes: []
-# Example, deliberately disabled until you choose to add this extension:
-# custom_nodes:
-#   - name: ComfyUI-ReActor
-#     url: https://github.com/Gourieff/ComfyUI-ReActor.git
+# Downloaded files are stored at /comfyui/models/<path>/<filename>.
+# Add one entry per file. `sha256` is optional but verifies file integrity.
+models:
+  - name: DreamShaper 8
+    url: https://huggingface.co/Lykon/DreamShaper/resolve/main/DreamShaper_8_pruned.safetensors
+    path: checkpoints
+    filename: DreamShaper_8_pruned.safetensors
+    sha256: 879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd

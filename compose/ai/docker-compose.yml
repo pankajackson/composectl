@@ -2,7 +2,7 @@ name: local-ai
 
 # ---------------------------------------------------------------------------
 # Modules (Compose profiles):
-#   (no profile)  core: postgres, redis, ollama, litellm, open-webui  -> always on
+#   (no profile)  core: postgres, redis, ollama, comfyui, litellm, open-webui  -> always on
 #   voice         faster-whisper (STT) + Piper (TTS), Wyoming protocol -> on demand
 #
 #   docker compose up -d                          # core only
@@ -74,6 +74,40 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
+
+  comfyui:
+    image: ghcr.io/offloadr/comfyui-extensions:${COMFYUI_TAG:-latest}
+    restart: unless-stopped
+    <<: *gpu
+    ports:
+      - "${COMFYUI_PORT:-8188}:8188"
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - ${DATA_DIR:-./data}/comfyui/models:/comfyui/models
+      - ${DATA_DIR:-./data}/comfyui/input:/comfyui/input
+      - ${DATA_DIR:-./data}/comfyui/output:/comfyui/output
+      - ${DATA_DIR:-./data}/comfyui/user:/comfyui/user
+      - ${DATA_DIR:-./data}/comfyui/temp:/comfyui/temp
+      - ${DATA_DIR:-./data}/comfyui/custom_nodes:/comfyui/custom_nodes
+
+  comfyui-model-puller:
+    image: python:3.12-alpine
+    restart: "no"
+    environment:
+      HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
+    volumes:
+      - ./config/comfyui/model_config.yaml:/app/model_config.yaml:ro
+      - ./scripts/pull-comfyui-models.py:/app/pull-comfyui-models.py:ro
+      - ${DATA_DIR:-./data}/comfyui/models:/app/models
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - |
+        pip install --no-cache-dir PyYAML &&
+        python pull-comfyui-models.py
 
   ollama-model-puller:
     image: python:3.12-alpine

@@ -10,6 +10,6 @@ models:
     quant: "Q4_K_M"
     enabled: true
 
-  - repo: "bartowski/gpt-oss-20B-GGUF"
+  - repo: "bartowski/openai_gpt-oss-20b-GGUF"
     quant: "Q4_K_M"
     enabled: false

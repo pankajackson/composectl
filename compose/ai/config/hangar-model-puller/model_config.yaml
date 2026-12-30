@@ -1,0 +1,15 @@
+hangar:
+  url: "http://hangar.lxa.com"
+
+defaults:
+  pull_from_upstream: true
+  auto_register_key: true
+
+models:
+  - repo: "bartowski/Qwen_Qwen3-8B-GGUF"
+    quant: "Q4_K_M"
+    enabled: true
+
+  - repo: "bartowski/gpt-oss-20B-GGUF"
+    quant: "Q4_K_M"
+    enabled: false

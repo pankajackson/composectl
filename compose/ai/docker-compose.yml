@@ -52,7 +52,7 @@ services:
       retries: 10
 
   ollama:
-    image: ollama/ollama:${OLLAMA_TAG:-latest} # Blackwell (5060 Ti) needs a recent Ollama
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
     restart: unless-stopped
     <<: *gpu
     ports:
@@ -60,7 +60,7 @@ services:
     environment:
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
-      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-3m} # short, so VRAM is freed for ComfyUI
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-3m}
       OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}
       OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
       OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
@@ -74,6 +74,32 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
+
+  ollama-hangar-model-puller:
+    build:
+      context: ./config/hangar-model-puller
+      dockerfile: Dockerfile
+      args:
+        HANGAR_VERSION: ${HANGAR_VERSION:-1.4.2}
+        TARGETARCH: ${TARGETARCH:-amd64}
+    container_name: ollama-hangar-model-puller
+    restart: "no"
+    environment:
+      HANGAR_URL: ${HANGAR_URL:-http://hangar.lxa.com}
+      HANGAR_TOKEN: ${HANGAR_TOKEN:?Set HANGAR_TOKEN in .env}
+      OLLAMA_HOST: http://ollama:11434
+      HOME: /root
+    volumes:
+      - ${DATA_DIR:-./data}/ollama:/root/.ollama
+      - ./config/hangar-model-puller/model_config.yaml:/app/model_config.yaml:ro
+      - ./scripts/pull-ollama-hangar-models.py:/app/pull-models.py:ro
+    working_dir: /app
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["python3 /app/pull-models.py"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
 
   comfyui:
     image: ghcr.io/offloadr/comfyui-extensions:${COMFYUI_TAG:-latest}

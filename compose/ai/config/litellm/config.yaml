@@ -17,20 +17,20 @@ model_list:
       output_cost_per_token: 0
       # supports_function_calling: true
 
-  # - model_name: medium-qwen3-14b-local
-  #   litellm_params:
-  #     model: ollama_chat/qwen3:14b
-  #     api_base: http://ollama:11434
-  #     max_tokens: 8192
-  #     num_ctx: 16384
-  #     keep_alive: "30m"
-  #   model_info:
-  #     max_input_tokens: 16384
-  #     max_output_tokens: 8192
-  #     max_tokens: 8192
-  #     mode: chat
-  #     input_cost_per_token: 0
-  #     output_cost_per_token: 0
+  - model_name: medium-qwen3-14b-local
+    litellm_params:
+      model: ollama_chat/qwen3:14b
+      api_base: http://ollama:11434
+      max_tokens: 8192
+      num_ctx: 16384
+      keep_alive: "30m"
+    model_info:
+      max_input_tokens: 16384
+      max_output_tokens: 8192
+      max_tokens: 8192
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
 
   - model_name: medium-qwen3-vl-8b-local
     litellm_params:
@@ -49,41 +49,41 @@ model_list:
 
   # Autocomplete (FIM). Uses the /api/generate endpoint, hence "ollama/" and not "ollama_chat/".
   # Optional: Continue can call Ollama directly instead (see below).
-  # - model_name: coder-starcoder-1b-local
-  #   litellm_params:
-  #     model: ollama/starcoder:1b
-  #     api_base: http://ollama:11434
-  #     max_tokens: 128 # becomes num_predict; 64-128 is plenty for FIM
-  #     temperature: 0.1 # near-deterministic suits code completion
-  #     top_p: 0.9
-  #     num_ctx: 4096 # smaller KV cache, faster prompt processing
-  #     keep_alive: -1 # never unload
-  #     timeout: 10 # a stale suggestion is useless
-  #     num_retries: 0 # don't retry autocomplete requests
-  #   model_info:
-  #     max_input_tokens: 4096
-  #     max_output_tokens: 128
-  #     max_tokens: 128
-  #     mode: completion
-  #     input_cost_per_token: 0
-  #     output_cost_per_token: 0
+  - model_name: coder-starcoder-1b-local
+    litellm_params:
+      model: ollama/starcoder:1b
+      api_base: http://ollama:11434
+      max_tokens: 128 # becomes num_predict; 64-128 is plenty for FIM
+      temperature: 0.1 # near-deterministic suits code completion
+      top_p: 0.9
+      num_ctx: 4096 # smaller KV cache, faster prompt processing
+      keep_alive: -1 # never unload
+      timeout: 10 # a stale suggestion is useless
+      num_retries: 0 # don't retry autocomplete requests
+    model_info:
+      max_input_tokens: 4096
+      max_output_tokens: 128
+      max_tokens: 128
+      mode: completion
+      input_cost_per_token: 0
+      output_cost_per_token: 0
 
-  # # ---- Claude Code (Local Agent) ----
-  # - model_name: medium-coding-gpt-oss-20b-local
-  #   litellm_params:
-  #     model: ollama_chat/gpt-oss:20b
-  #     api_base: http://ollama:11434
-  #     max_tokens: 8192
-  #     num_ctx: 32768
-  #     keep_alive: "30m"
-  #     timeout: 300
-  #   model_info:
-  #     max_input_tokens: 32768
-  #     max_output_tokens: 8192
-  #     max_tokens: 8192
-  #     mode: chat
-  #     input_cost_per_token: 0
-  #     output_cost_per_token: 0
+  # ---- Claude Code (Local Agent) ----
+  - model_name: medium-coding-gpt-oss-20b-local
+    litellm_params:
+      model: ollama_chat/gpt-oss:20b
+      api_base: http://ollama:11434
+      max_tokens: 8192
+      num_ctx: 32768
+      keep_alive: "30m"
+      timeout: 300
+    model_info:
+      max_input_tokens: 32768
+      max_output_tokens: 8192
+      max_tokens: 8192
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
 
   # ---- Cloud ----
   - model_name: medium-gemini-2.5-flash-cloud

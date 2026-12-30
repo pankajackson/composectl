@@ -1,0 +1,25 @@
+services:
+  hangar:
+    image: ghcr.io/hangar-hub/hangar:latest
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "7863:8080"
+    env_file:
+      - .env
+    volumes:
+      - /opt/storage/hangar:/var/lib/hangar
+    tmpfs:
+      - /tmp
+      - /var/cache/hangar:uid=65532,gid=65532,size=2g
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - secure-network
+
+networks:
+  secure-network:
+    external: true
+    name: ${CONTAINER_NETWORK}

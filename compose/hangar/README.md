@@ -4,7 +4,7 @@ Hangar is the model and dataset hub in this Compose stack. It keeps models on lo
 
 ## This deployment
 
-- Web UI and Hub API: <http://hangar.lxa.com/>
+- Web UI and Hub API: <http://localhost:7863/>
 - Container port: `8080`; host port: `7863`
 - Persistent state, SQLite database, generated secrets and filesystem blobs: `/opt/storage/hangar`
 - Configuration: [`.env`](.env), with a shareable template in [`.env.example`](.env.example)
@@ -32,13 +32,13 @@ Replace `1.2.3` with the release you want. Choose the matching OS and architectu
 Use browser-based device sign-in:
 
 ```bash
-hangar login --url http://hangar.lxa.com
+hangar login --url http://localhost:7863
 ```
 
 Open the URL shown by the CLI, enter its code, and approve the requested access. For scripts, pass a Hangar token explicitly:
 
 ```bash
-hangar login --url http://hangar.lxa.com --token hgr_REPLACE_WITH_HANGAR_TOKEN
+hangar login --url http://localhost:7863 --token hgr_REPLACE_WITH_HANGAR_TOKEN
 hangar whoami
 ```
 
@@ -99,7 +99,7 @@ hf download Lykon/DreamShaper DreamShaper_8_pruned.safetensors
 Or set the values explicitly:
 
 ```bash
-export HF_ENDPOINT=http://hangar.lxa.com
+export HF_ENDPOINT=http://localhost:7863
 export HF_TOKEN=hgr_REPLACE_WITH_HANGAR_TOKEN
 hf download Lykon/DreamShaper DreamShaper_8_pruned.safetensors
 ```
@@ -111,7 +111,7 @@ The `HF_TOKEN` above is a Hangar access token, not a Hugging Face token. For gat
 Repos can also be cloned over HTTPS:
 
 ```bash
-git clone http://hangar.lxa.com/Lykon/DreamShaper.git
+git clone http://localhost:7863/Lykon/DreamShaper.git
 ```
 
 For private repos, authenticate with a Hangar token using your Git credential helper. Don’t embed the token in the clone URL, since it can be saved in shell history and Git config.

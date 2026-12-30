@@ -35,6 +35,8 @@ def download_model(model):
         raise ValueError(f"Model {name!r} requires url and path")
 
     parsed = urllib.parse.urlparse(url)
+    hangar_url = os.getenv("HANGAR_URL", "http://hangar.example.com")
+    hangar_host = urllib.parse.urlparse(hangar_url).hostname
     filename = filename or urllib.parse.unquote(Path(parsed.path).name)
     filename = valid_filename(filename)
     destination = safe_child(MODELS_DIR, relative_dir) / filename
@@ -54,9 +56,14 @@ def download_model(model):
             return
 
     headers = {}
-    token = os.getenv("HUGGINGFACE_HUB_TOKEN")
-    if token and parsed.hostname and parsed.hostname.endswith("huggingface.co"):
-        headers["Authorization"] = f"Bearer {token}"
+    if parsed.hostname == hangar_host:
+        token = os.getenv("HANGAR_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+    elif parsed.hostname and parsed.hostname.endswith("huggingface.co"):
+        token = os.getenv("HUGGINGFACE_HUB_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
 
     partial = destination.with_name(destination.name + ".part")
     print(f"Downloading {name}: {url} -> {destination}", flush=True)

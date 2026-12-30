@@ -97,6 +97,8 @@ services:
     restart: "no"
     environment:
       HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
+      HANGAR_URL: ${HANGAR_URL:-http://hangar.example.com}
+      HANGAR_TOKEN: ${HANGAR_TOKEN:-}
     volumes:
       - ./config/comfyui/model_config.yaml:/app/model_config.yaml:ro
       - ./scripts/pull-comfyui-models.py:/app/pull-comfyui-models.py:ro

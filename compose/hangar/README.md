@@ -11,6 +11,20 @@ Hangar is the model and dataset hub in this Compose stack. It keeps models on lo
 
 The default single-container setup uses SQLite and local filesystem storage. Keep `/opt/storage/hangar` backed up. If using S3 for blobs, back up the SQLite metadata and `secrets.yaml` as well; the bucket alone cannot restore an instance.
 
+## Pull a model list into the Arsenal
+
+The optional `hangar-model-puller` service reads [`model_config.yaml`](model_config.yaml) and pulls only the listed files into Hangar. It uses the Hangar CLI and needs a Hangar token with **write** access, because each pull creates or updates an Arsenal repo.
+
+Create a token in Hangar under **Settings → Tokens**, then set `HANGAR_CLI_TOKEN` in the local `.env`. The default `HANGAR_CLI_URL=http://hangar:8080` uses the Hangar service on the shared Docker network. You can set it to another reachable instance URL in `.env`.
+
+The puller starts automatically after Hangar is healthy whenever you run `docker compose up`. It exits after processing the manifest; running Compose up again runs it again and lets Hangar resolve any already-present files.
+
+```bash
+docker compose up -d
+```
+
+Add entries to `model_config.yaml` to pull more repos or files. The puller runs each repo pull with `--server-only`, so the files stay in Hangar and are not downloaded to the machine running the CLI.
+
 ## Install the CLI
 
 The `hangar` binary is both the server and the client. For a Linux x86-64 machine, download a release archive, verify its checksum, and install it on your `PATH`:

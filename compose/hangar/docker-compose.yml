@@ -1,0 +1,41 @@
+services:
+  hangar:
+    image: ghcr.io/hangar-hub/hangar:latest
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "7863:8080"
+    env_file:
+      - .env
+    volumes:
+      - /opt/storage/hangar:/var/lib/hangar
+    tmpfs:
+      - /tmp
+      - /var/cache/hangar:uid=65532,gid=65532,size=2g
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - secure-network
+
+  hangar-model-puller:
+    build:
+      context: ./puller
+      dockerfile: Dockerfile
+    restart: "no"
+    environment:
+      HANGAR_CLI_URL: ${HANGAR_CLI_URL:-http://hangar:8080}
+      HANGAR_CLI_TOKEN: ${HANGAR_CLI_TOKEN:-}
+    volumes:
+      - ./config/model_config.yaml:/app/model_config.yaml:ro
+    depends_on:
+      hangar:
+        condition: service_healthy
+    networks:
+      - secure-network
+
+networks:
+  secure-network:
+    external: true
+    name: ${CONTAINER_NETWORK}

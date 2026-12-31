@@ -52,7 +52,7 @@ services:
       retries: 10
 
   ollama:
-    image: ollama/ollama:${OLLAMA_TAG:-latest} # Blackwell (5060 Ti) needs a recent Ollama
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
     restart: unless-stopped
     <<: *gpu
     ports:
@@ -60,7 +60,7 @@ services:
     environment:
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
-      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-3m} # short, so VRAM is freed for ComfyUI
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-3m}
       OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}
       OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
       OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
@@ -74,6 +74,35 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
+
+  model-puller:
+    build:
+      context: ./model-puller
+      dockerfile: Dockerfile
+      args:
+        HANGAR_VERSION: ${HANGAR_VERSION:-1.4.2}
+        TARGETARCH: ${TARGETARCH:-amd64}
+    container_name: model-puller
+    restart: "no"
+    environment:
+      HANGAR_URL: ${HANGAR_URL:-http://hangar.lxa.com}
+      HANGAR_TOKEN: ${HANGAR_TOKEN:-}
+      HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
+      OLLAMA_HOST: http://ollama:11434
+      HOME: /root
+      COMFYUI_MODELS_DIR: /comfyui/models
+    volumes:
+      - ${DATA_DIR:-./data}/ollama:/root/.ollama
+      - ${DATA_DIR:-./data}/comfyui/models:/comfyui/models
+      - ./config/litellm/config.yaml:/app/config/litellm/config.yaml:ro
+      - ./config/comfyui/model_config.yaml:/app/config/comfyui/model_config.yaml:ro
+    working_dir: /app
+    depends_on:
+      ollama:
+        condition: service_healthy
+      comfyui:
+        condition: service_started
+
 
   comfyui:
     image: ghcr.io/offloadr/comfyui-extensions:${COMFYUI_TAG:-latest}
@@ -91,42 +120,6 @@ services:
       - ${DATA_DIR:-./data}/comfyui/user:/comfyui/user
       - ${DATA_DIR:-./data}/comfyui/temp:/comfyui/temp
       - ${DATA_DIR:-./data}/comfyui/custom_nodes:/comfyui/custom_nodes
-
-  comfyui-model-puller:
-    image: python:3.12-alpine
-    restart: "no"
-    environment:
-      HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
-    volumes:
-      - ./config/comfyui/model_config.yaml:/app/model_config.yaml:ro
-      - ./scripts/pull-comfyui-models.py:/app/pull-comfyui-models.py:ro
-      - ${DATA_DIR:-./data}/comfyui/models:/app/models
-    working_dir: /app
-    command:
-      - sh
-      - -c
-      - |
-        pip install --no-cache-dir PyYAML &&
-        python pull-comfyui-models.py
-
-  ollama-model-puller:
-    image: python:3.12-alpine
-    restart: "no"
-    environment:
-      OLLAMA_HOST: http://ollama:11434
-    volumes:
-      - ./config/litellm/config.yaml:/app/config.yaml:ro
-      - ./scripts/pull-ollama-models.py:/app/pull-ollama-models.py:ro
-    working_dir: /app
-    command:
-      - sh
-      - -c
-      - |
-        pip install --no-cache-dir PyYAML &&
-        python pull-ollama-models.py
-    depends_on:
-      ollama:
-        condition: service_healthy
 
   litellm:
     image: ghcr.io/berriai/litellm:${LITELLM_TAG:-main-stable}

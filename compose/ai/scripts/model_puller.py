@@ -142,7 +142,7 @@ class ModelPuller:
         if self._ollama_model_exists(model_id, aliases=(host_model_id,)):
             print(f"Ollama model already exists: {model_id}", flush=True)
             return "EXIST"
-        self._run_hangar(["ollama", "install", model_id, "--yes"])
+        self._run_hangar(["ollama", "install", model_id, "--yes", "--pull"])
         return "DOWNLOADED"
 
     def _pull_ollama(self, model):

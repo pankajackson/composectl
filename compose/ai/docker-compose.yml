@@ -75,30 +75,33 @@ services:
       timeout: 10s
       retries: 10
 
-  ollama-hangar-model-puller:
+  model-puller:
     build:
-      context: ./config/hangar-model-puller
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: config/model-puller/Dockerfile
       args:
         HANGAR_VERSION: ${HANGAR_VERSION:-1.4.2}
         TARGETARCH: ${TARGETARCH:-amd64}
-    container_name: ollama-hangar-model-puller
+    container_name: model-puller
     restart: "no"
     environment:
       HANGAR_URL: ${HANGAR_URL:-http://hangar.lxa.com}
-      HANGAR_TOKEN: ${HANGAR_TOKEN:?Set HANGAR_TOKEN in .env}
+      HANGAR_TOKEN: ${HANGAR_TOKEN:-}
+      HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
       OLLAMA_HOST: http://ollama:11434
       HOME: /root
+      COMFYUI_MODELS_DIR: /comfyui/models
     volumes:
       - ${DATA_DIR:-./data}/ollama:/root/.ollama
-      - ./config/hangar-model-puller/model_config.yaml:/app/model_config.yaml:ro
-      - ./scripts/pull-ollama-hangar-models.py:/app/pull-models.py:ro
+      - ${DATA_DIR:-./data}/comfyui/models:/comfyui/models
+      - ./config/litellm/config.yaml:/app/config/litellm/config.yaml:ro
+      - ./config/comfyui/model_config.yaml:/app/config/comfyui/model_config.yaml:ro
     working_dir: /app
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["python3 /app/pull-models.py"]
     depends_on:
       ollama:
         condition: service_healthy
+      comfyui:
+        condition: service_started
 
 
   comfyui:
@@ -117,44 +120,6 @@ services:
       - ${DATA_DIR:-./data}/comfyui/user:/comfyui/user
       - ${DATA_DIR:-./data}/comfyui/temp:/comfyui/temp
       - ${DATA_DIR:-./data}/comfyui/custom_nodes:/comfyui/custom_nodes
-
-  comfyui-model-puller:
-    image: python:3.12-alpine
-    restart: "no"
-    environment:
-      HUGGINGFACE_HUB_TOKEN: ${HUGGINGFACE_HUB_TOKEN:-}
-      HANGAR_URL: ${HANGAR_URL:-http://hangar.example.com}
-      HANGAR_TOKEN: ${HANGAR_TOKEN:-}
-    volumes:
-      - ./config/comfyui/model_config.yaml:/app/model_config.yaml:ro
-      - ./scripts/pull-comfyui-models.py:/app/pull-comfyui-models.py:ro
-      - ${DATA_DIR:-./data}/comfyui/models:/app/models
-    working_dir: /app
-    command:
-      - sh
-      - -c
-      - |
-        pip install --no-cache-dir PyYAML &&
-        python pull-comfyui-models.py
-
-  ollama-model-puller:
-    image: python:3.12-alpine
-    restart: "no"
-    environment:
-      OLLAMA_HOST: http://ollama:11434
-    volumes:
-      - ./config/litellm/config.yaml:/app/config.yaml:ro
-      - ./scripts/pull-ollama-models.py:/app/pull-ollama-models.py:ro
-    working_dir: /app
-    command:
-      - sh
-      - -c
-      - |
-        pip install --no-cache-dir PyYAML &&
-        python pull-ollama-models.py
-    depends_on:
-      ollama:
-        condition: service_healthy
 
   litellm:
     image: ghcr.io/berriai/litellm:${LITELLM_TAG:-main-stable}

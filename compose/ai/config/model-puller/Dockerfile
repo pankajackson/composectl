@@ -20,3 +20,8 @@ RUN curl -fsSLO \
     && rm -f hangar checksums.txt *.tar.gz
 
 RUN python3 -m pip install --no-cache-dir --break-system-packages PyYAML
+
+WORKDIR /app
+COPY scripts/model_puller.py /app/model_puller.py
+
+ENTRYPOINT ["python3", "/app/model_puller.py"]

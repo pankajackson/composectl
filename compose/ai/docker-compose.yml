@@ -77,8 +77,8 @@ services:
 
   model-puller:
     build:
-      context: .
-      dockerfile: config/model-puller/Dockerfile
+      context: ./model-puller
+      dockerfile: Dockerfile
       args:
         HANGAR_VERSION: ${HANGAR_VERSION:-1.4.2}
         TARGETARCH: ${TARGETARCH:-amd64}

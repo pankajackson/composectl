@@ -22,6 +22,6 @@ RUN curl -fsSLO \
 RUN python3 -m pip install --no-cache-dir --break-system-packages PyYAML
 
 WORKDIR /app
-COPY scripts/model_puller.py /app/model_puller.py
+COPY model_puller.py /app/model_puller.py
 
 ENTRYPOINT ["python3", "/app/model_puller.py"]

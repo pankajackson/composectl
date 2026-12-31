@@ -5,7 +5,8 @@ models:
     filename: DreamShaper_8_pruned.safetensors
     sha256: 879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd
 
-  - name: DreamShaper 8 hangar
-    url: http://192.168.0.5:7863/Lykon/DreamShaper/blob/main/DreamShaper_8_pruned.safetensors
-    path: checkpoints
-    filename: hangar_DreamShaper_8_pruned.safetensors
+  # - name: DreamShaper 8 hangar
+  #   url: http://hangar.example.com:7863/Lykon/DreamShaper/resolve/main/DreamShaper_8_pruned.safetensors
+  #   path: checkpoints
+  #   filename: hangar_DreamShaper_8_pruned.safetensors
+  #   sha256: 879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd

@@ -36,10 +36,17 @@ RUN if [ -n "${N8N_RUNNERS_PYTHON_PACKAGES}" ]; then \
 
 WORKDIR /opt/runners/task-runner-javascript
 
-RUN if [ -n "${N8N_RUNNERS_NODE_PACKAGES}" ]; then \
-    echo "Installing Node packages: ${N8N_RUNNERS_NODE_PACKAGES}" && \
-    node /usr/local/lib/node_modules/pnpm/bin/pnpm.cjs \
-        add ${N8N_RUNNERS_NODE_PACKAGES}; \
+RUN set -eux; \
+    if [ -n "${N8N_RUNNERS_NODE_PACKAGES}" ]; then \
+        echo "Installing Node packages: ${N8N_RUNNERS_NODE_PACKAGES}"; \
+        if command -v pnpm >/dev/null 2>&1; then \
+            pnpm add ${N8N_RUNNERS_NODE_PACKAGES}; \
+        elif [ -x /usr/local/bin/pnpm ]; then \
+            /usr/local/bin/pnpm add ${N8N_RUNNERS_NODE_PACKAGES}; \
+        else \
+            echo "ERROR: Compatible pnpm executable not found"; \
+            exit 1; \
+        fi; \
     fi
 
 # ------------------------------------------------------------

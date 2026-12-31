@@ -266,7 +266,7 @@ class ModelPuller:
             return
         for result in self.results:
             suffix = f' - {result["detail"]}' if result["detail"] else ""
-            print(f'  {result["label"]} [{result["status"]}]{suffix}')
+            print(f'  - {result["label"]} [{result["status"]}]{suffix}')
         succeeded = sum(result["status"] != "FAILED" for result in self.results)
         failed = len(self.results) - succeeded
         print(f"Completed: {succeeded} succeeded, {failed} failed.")

@@ -70,15 +70,27 @@ services:
     cpus: "0.50"
     pids_limit: 100
 
-  n8n-storage-init:
+  storage-init:
     <<: *service-n8n
+    hostname: storage-init
+    container_name: storage-init
     user: "0:0"
     entrypoint: /bin/sh
     command:
       - "-c"
-      - mkdir -p /home/node/.n8n && chown -R 1000:1000 /home/node/.n8n
+      - |
+        echo "Initializing n8n storage..."
+        mkdir -p /home/node/.n8n
+        chown -R 1000:1000 /home/node/.n8n
+
+        echo "Initializing shell executor workspace..."
+        mkdir -p /workspace
+        chmod -R 777 /workspace
+
+        echo "Storage initialization completed."
     volumes:
       - ${DATA_DIR:-./data}/n8n:/home/node/.n8n
+      - ${DATA_DIR:-./data}/shell-executor/workspace:/workspace
     restart: "no"
 
   n8n:
@@ -103,7 +115,7 @@ services:
         condition: service_healthy
       n8n-import:
         condition: service_completed_successfully
-      n8n-storage-init:
+      storage-init:
         condition: service_completed_successfully
     mem_limit: 1g
     mem_reservation: 512m
@@ -176,21 +188,24 @@ services:
     depends_on:
       n8n:
         condition: service_started
+      storage-init:
+        condition: service_completed_successfully
     mem_limit: 256m
     mem_reservation: 128m
     cpus: "0.50"
     pids_limit: 64
 
-  # qdrant:
-  #   image: qdrant/qdrant
-  #   hostname: qdrant
-  #   container_name: qdrant
-  #   networks: ['secure-network']
-  #   restart: unless-stopped
-  #   ports:
-  #     - 6333:6333
-  #   volumes:
-  #     - ${DATA_DIR:-./data}/qdrant:/qdrant/storage
+  qdrant:
+    image: qdrant/qdrant
+    hostname: qdrant
+    container_name: qdrant
+    networks: ["secure-network"]
+    restart: unless-stopped
+    # Uncomment to expose the HTTP API to access outside n8n stack
+    # ports:
+    #   - 6333:6333
+    volumes:
+      - ${DATA_DIR:-./data}/qdrant:/qdrant/storage
 
 networks:
   secure-network:

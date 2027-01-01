@@ -87,6 +87,16 @@ Perform a dry run to see commands without execution:
 python composectl up service1 --dry-run
 ```
 
+## Starting n8n
+
+generate the keys first:
+
+```bash
+cd compose/n8n
+bash shell-executor/setup-keys.sh
+docker compose up -d
+```
+
 ## License
 
 This project is licensed under the MIT License.

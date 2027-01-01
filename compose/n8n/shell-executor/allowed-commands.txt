@@ -4,6 +4,7 @@ echo
 ls
 cat
 cd
+pwd
 git
 curl
 wget

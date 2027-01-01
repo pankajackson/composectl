@@ -35,7 +35,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - /opt/storage/n8n/data/postgres:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
     healthcheck:
       test:
         - CMD-SHELL
@@ -67,10 +67,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    mem_limit: 256m
-    mem_reservation: 64m
     cpus: "0.50"
     pids_limit: 100
+
+  n8n-storage-init:
+    <<: *service-n8n
+    user: "0:0"
+    entrypoint: /bin/sh
+    command:
+      - "-c"
+      - mkdir -p /home/node/.n8n && chown -R 1000:1000 /home/node/.n8n
+    volumes:
+      - ${DATA_DIR:-./data}/n8n:/home/node/.n8n
+    restart: "no"
 
   n8n:
     <<: *service-n8n
@@ -87,12 +96,14 @@ services:
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
     volumes:
       - ./n8n/demo-data:/demo-data
-      - /opt/storage/n8n/data/n8n:/home/node/.n8n
-      - /opt/storage/n8n/data/shared:/data/shared
+      - ${DATA_DIR:-./data}/n8n:/home/node/.n8n
+      - ${DATA_DIR:-./data}/shared:/data/shared
     depends_on:
       postgres:
         condition: service_healthy
       n8n-import:
+        condition: service_completed_successfully
+      n8n-storage-init:
         condition: service_completed_successfully
     mem_limit: 1g
     mem_reservation: 512m
@@ -159,9 +170,9 @@ services:
       - ./shell-executor/authorized_keys:/home/n8n-runner/.ssh/authorized_keys.ro:ro
       - ./shell-executor/keys/executor_key:/run/secrets/executor_key.ro:ro
       - ./shell-executor/allowed-commands.txt:/etc/shell-executor/allowed-commands.txt:ro
-      - /opt/storage/n8n/data/shell-executor/host-keys:/etc/ssh-host-keys
-      - /opt/storage/n8n/data/shell-executor/workspace:/workspace
-      - /opt/storage/n8n/data/shared:/data/shared:ro
+      - ${DATA_DIR:-./data}/shell-executor/host-keys:/etc/ssh-host-keys
+      - ${DATA_DIR:-./data}/shell-executor/workspace:/workspace
+      - ${DATA_DIR:-./data}/shared:/data/shared:ro
     depends_on:
       n8n:
         condition: service_started
@@ -179,7 +190,7 @@ services:
   #   ports:
   #     - 6333:6333
   #   volumes:
-  #     - /opt/storage/n8n/data/qdrant:/qdrant/storage
+  #     - ${DATA_DIR:-./data}/qdrant:/qdrant/storage
 
 networks:
   secure-network:
